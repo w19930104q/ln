@@ -112,7 +112,7 @@ func (p Path) ToSVG() string {
 		coords = append(coords, fmt.Sprintf("%f,%f", v.X, v.Y))
 	}
 	points := strings.Join(coords, " ")
-	return fmt.Sprintf("<polyline stroke=\"black\" fill=\"none\" points=\"%s\" />", points)
+	return fmt.Sprintf("<polyline stroke=\"black\" stroke-width=\"3\" stroke-linecap=\"butt\" fill=\"none\" points=\"%s\" />", points)
 }
 
 type Paths []Path
@@ -180,9 +180,14 @@ func (p Paths) WriteToPNG(path string, width, height float64) {
 	dc.Clear()
 	dc.SetRGB(0, 0, 0)
 	dc.SetLineWidth(3)
+	dc.SetLineCap(gg.LineCapButt)
 	for _, path := range p {
-		for _, v := range path {
-			dc.LineTo(v.X*scale, v.Y*scale)
+		for i, v := range path {
+			if i == 0 {
+				dc.MoveTo(v.X*scale, v.Y*scale)
+			} else {
+				dc.LineTo(v.X*scale, v.Y*scale)
+			}
 		}
 		dc.NewSubPath()
 	}
