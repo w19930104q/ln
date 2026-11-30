@@ -2,6 +2,7 @@ package ln
 
 import (
 	"fmt"
+	"image/color"
 	"io/ioutil"
 	"strings"
 
@@ -181,12 +182,39 @@ func (p Paths) WriteToPNG(path string, width, height float64) {
 	dc.SetRGB(0, 0, 0)
 	dc.SetLineWidth(3)
 	for _, path := range p {
+		if len(path) < 2 {
+			continue
+		}
 		for _, v := range path {
 			dc.LineTo(v.X*scale, v.Y*scale)
 		}
-		dc.NewSubPath()
+		dc.Stroke()
+		dc.ClearPath()
 	}
-	dc.Stroke()
+	dc.SavePNG(path)
+}
+
+func (p Paths) WriteToPNGWithAlpha(path string, width, height float64, bg color.Color) {
+	scale := 1.0
+	w, h := int(width*scale), int(height*scale)
+	dc := gg.NewContext(w, h)
+	if bg != nil {
+		dc.SetColor(bg)
+		dc.Clear()
+	}
+	dc.InvertY()
+	dc.SetRGB(0, 0, 0)
+	dc.SetLineWidth(3)
+	for _, path := range p {
+		if len(path) < 2 {
+			continue
+		}
+		for _, v := range path {
+			dc.LineTo(v.X*scale, v.Y*scale)
+		}
+		dc.Stroke()
+		dc.ClearPath()
+	}
 	dc.SavePNG(path)
 }
 
@@ -195,6 +223,9 @@ func (p Paths) ToSVG(width, height float64) string {
 	lines = append(lines, fmt.Sprintf("<svg width=\"%f\" height=\"%f\" version=\"1.1\" baseProfile=\"full\" xmlns=\"http://www.w3.org/2000/svg\">", width, height))
 	lines = append(lines, fmt.Sprintf("<g transform=\"translate(0,%f) scale(1,-1)\">", height))
 	for _, path := range p {
+		if len(path) < 2 {
+			continue
+		}
 		lines = append(lines, path.ToSVG())
 	}
 	lines = append(lines, "</g></svg>")
@@ -207,4 +238,47 @@ func (p Paths) WriteToSVG(path string, width, height float64) error {
 
 func (p Paths) WriteToTXT(path string) error {
 	return ioutil.WriteFile(path, []byte(p.String()), 0644)
+}
+
+type ExportLayer struct {
+	Name  string
+	Paths Paths
+}
+
+func WriteDual(basePath string, width, height float64, layers []ExportLayer) error {
+	for i, layer := range layers {
+		if len(layer.Paths) == 0 {
+			continue
+		}
+		name := layer.Name
+		if name == "" {
+			name = fmt.Sprintf("layer%02d", i)
+		}
+		svgPath := fmt.Sprintf("%s_%s.svg", basePath, name)
+		if err := layer.Paths.WriteToSVG(svgPath, width, height); err != nil {
+			return err
+		}
+		pngPath := fmt.Sprintf("%s_%s.png", basePath, name)
+		layer.Paths.WriteToPNG(pngPath, width, height)
+	}
+	return nil
+}
+
+func WriteDualAlpha(basePath string, width, height float64, layers []ExportLayer, bg color.Color) error {
+	for i, layer := range layers {
+		if len(layer.Paths) == 0 {
+			continue
+		}
+		name := layer.Name
+		if name == "" {
+			name = fmt.Sprintf("layer%02d", i)
+		}
+		svgPath := fmt.Sprintf("%s_%s.svg", basePath, name)
+		if err := layer.Paths.WriteToSVG(svgPath, width, height); err != nil {
+			return err
+		}
+		pngPath := fmt.Sprintf("%s_%s.png", basePath, name)
+		layer.Paths.WriteToPNGWithAlpha(pngPath, width, height, bg)
+	}
+	return nil
 }
