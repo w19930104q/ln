@@ -40,6 +40,10 @@ func NewTransformedShape(s Shape, m Matrix) Shape {
 	return &TransformedShape{s, m, m.Inverse()}
 }
 
+func (s *TransformedShape) Compile() {
+	s.Shape.Compile()
+}
+
 func (s *TransformedShape) BoundingBox() Box {
 	return s.Matrix.MulBox(s.Shape.BoundingBox())
 }
@@ -49,7 +53,19 @@ func (s *TransformedShape) Contains(v Vector, f float64) bool {
 }
 
 func (s *TransformedShape) Intersect(r Ray) Hit {
-	return s.Shape.Intersect(s.Inverse.MulRay(r))
+	localRay := s.Inverse.MulRay(r)
+	hit := s.Shape.Intersect(localRay)
+	if !hit.Ok() {
+		return hit
+	}
+	localPoint := localRay.Position(hit.T)
+	worldPoint := s.Matrix.MulPosition(localPoint)
+	toPoint := worldPoint.Sub(r.Origin)
+	worldT := toPoint.Dot(r.Direction)
+	if worldT <= 0 {
+		return NoHit
+	}
+	return Hit{s, worldT}
 }
 
 func (s *TransformedShape) Paths() Paths {
